@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management System</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+        h1, h2 { color: #333; }
+        .container { display: flex; gap: 30px; }
+        .col { flex: 1; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        form { display: grid; gap: 10px; }
+        form input, form button, form select { padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        form button { background: #007bff; color: white; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+        th { background: #f9f9f9; }
+        .messages { padding: 15px; margin-bottom: 20px; border-radius: 4px; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        a { color: #007bff; text-decoration: none; }
+        a.remove { color: #dc3545; }
+
+        /* --- NEW STYLES --- */
+        .due-warning td {
+            background-color: #fff3cd; /* Light orange/yellow */
+        }
+        .due-overdue td {
+            background-color: #f8d7da; /* Light red */
+            color: #721c24;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Library Management System</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="messages {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="container">
+        <div class="col">
+            <h2>Actions</h2>
+
+            <h3>Checkout a Book</h3>
+            <form action="{{ url_for('checkout') }}" method="POST">
+                <label for="book_id">Book:</label>
+                <select name="book_id" id="book_id" required>
+                    {% for book in books if book.available > 0 %}
+                        <option value="{{ book.book_id }}">{{ book.title }} ({{ book.available }} available)</option>
+                    {% endfor %}
+                </select>
+                <label for="member_id">Member:</label>
+                <select name="member_id" id="member_id" required>
+                    {% for member in members %}
+                        <option value="{{ member.member_id }}">{{ member.first_name }} {{ member.last_name }}</option>
+                    {% endfor %}
+                </select>
+
+                <label for="due_days">Loan Period (days):</label>
+                <input type="number" name="due_days" id="due_days" value="14" min="1" required>
+
+                <button type="submit">Checkout</button>
+            </form>
+            <hr>
+            <h3>Add New Book</h3>
+            <form action="{{ url_for('add_book') }}" method="POST">
+                <input type="text" name="title" placeholder="Title" required>
+                <input type="text" name="author" placeholder="Author" required>
+                <input type="text" name="isbn" placeholder="ISBN">
+                <input type="number" name="year" placeholder="Published Year" min="1000">
+                <input type="number" name="quantity" placeholder="Quantity" min="1" required>
+                <button type="submit">Add Book</button>
+            </form>
+            <hr>
+            <h3>Add New Member</h3>
+            <form action="{{ url_for('add_member') }}" method="POST">
+                <input type="text" name="first_name" placeholder="First Name" required>
+                <input type="text" name="last_name" placeholder="Last Name" required>
+                <input type="email" name="email" placeholder="Email" required>
+                <button type="submit">Add Member</button>
+            </form>
+        </div>
+
+        <div class="col">
+
+            <h2>Active Loans</h2>
+            <table>
+                <tr>
+                    <th>Book Title</th>
+                    <th>Member</th>
+                    <th>Due Date</th>
+                    <th>Status</th> <th>Action</th>
+                </tr>
+                {% for loan in loans %}
+                    {% set days_remaining = (loan.due_date - today).days %}
+
+                    {% if days_remaining < 0 %}
+                        <tr class="due-overdue">
+                    {% elif days_remaining <= 3 %}
+                        <tr class="due-warning">
+                    {% else %}
+                        <tr>
+                    {% endif %}
+
+                    <td>{{ loan.title }}</td>
+                    <td>{{ loan.first_name }} {{ loan.last_name }}</td>
+                    <td>{{ loan.due_date }}</td>
+
+                    <td>
+                        {% if days_remaining < 0 %}
+                            OVERDUE by {{ days_remaining|abs }} days
+                        {% elif days_remaining == 0 %}
+                            Due today
+                        {% elif days_remaining == 1 %}
+                            Due in 1 day
+                        {% else %}
+                            Due in {{ days_remaining }} days
+                        {% endif %}
+                    </td>
+
+                    <td><a href="{{ url_for('return_loan', loan_id=loan.loan_id) }}">Return</a></td>
+                </tr>
+                {% endfor %}
+            </table>
+
+            <h2>All Books</h2>
+            <table>
+                <tr>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Available</th>
+                    <th>Total</th>
+                </tr>
+                {% for book in books %}
+                <tr>
+                    <td>{{ book.title }}</td>
+                    <td>{{ book.author }}</td>
+                    <td>{{ book.available }}</td>
+                    <td>{{ book.quantity }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+
+            <h2>All Members</h2>
+            <table>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Join Date</th>
+                    <th>Action</th>
+                </tr>
+                {% for member in members %}
+                <tr>
+                    <td>{{ member.first_name }} {{ member.last_name }}</td>
+                    <td>{{ member.email }}</td>
+                    <td>{{ member.join_date }}</td>
+                    <td>
+                        <a href="{{ url_for('remove_member', member_id=member.member_id) }}"
+                           class="remove"
+                           onclick="return confirm('Are you sure you want to remove this member? This will also delete their entire loan history.')">
+                           Remove
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+</body>
+</html>
